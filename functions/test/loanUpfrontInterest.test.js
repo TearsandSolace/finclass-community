@@ -45,3 +45,11 @@ test("예전 일할 방식 대출은 그대로 일수만큼만 이자가 쌓인�
     const result = await repay(h, 1000);
     assert.equal(result.paidInterest, 0, "빌린 당일은 이자 0");
 });
+
+test("대출 금액은 1,000 단위로만 신청할 수 있다", async () => {
+    const h = createCallableHarness(seed({}));
+    await assert.rejects(
+        () => h.load("functions/src/bank.js").applyLoan({ ...student, data: { classId: "c1", productId: "p1", amount: 1500 } }),
+        /1,000 단위로만/,
+    );
+});

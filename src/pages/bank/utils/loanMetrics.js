@@ -21,6 +21,9 @@ export function isDecliningBalanceLoan(loan = {}) {
   return loan.interestModel === "declining_balance";
 }
 
+// 우리 학급은 대출을 1,000 단위로만 받는다 (서버 applyLoan과 같은 값).
+export const LOAN_AMOUNT_UNIT = 1000;
+
 // 대출 즉시 약정 이자 전액이 생기는 방식
 export function isUpfrontInterestLoan(loan = {}) {
   return loan.interestModel === "upfront";

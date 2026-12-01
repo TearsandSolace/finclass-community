@@ -74,6 +74,9 @@ function isDecliningBalanceLoan(loan = {}) {
     return loan.interestModel === "declining_balance";
 }
 
+// 우리 학급은 대출을 1,000 단위로만 받는다.
+const LOAN_AMOUNT_UNIT = 1000;
+
 // 대출 즉시 약정 이자 전액이 생기는 방식 (일수에 따라 나눠 쌓지 않음)
 const UPFRONT_INTEREST_MODEL = "upfront";
 
@@ -794,6 +797,12 @@ exports.applyLoan = onCall({ region: "asia-northeast3" }, async (request) => {
                 throw new HttpsError(
                     "invalid-argument",
                     "대출 금액은 1 이상이어야 합니다.",
+                );
+            }
+            if (amt % LOAN_AMOUNT_UNIT !== 0) {
+                throw new HttpsError(
+                    "invalid-argument",
+                    `대출 금액은 ${LOAN_AMOUNT_UNIT.toLocaleString()} 단위로만 신청할 수 있습니다.`,
                 );
             }
             if (!product)

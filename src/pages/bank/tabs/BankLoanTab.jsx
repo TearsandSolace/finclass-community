@@ -9,6 +9,7 @@ import { useUser } from "../../../contexts/UserContext";
 import { buildLoanQuote } from "../utils/bankUtils";
 import { formatBankMoney } from "../../../utils/bankMoney";
 import loanProductAsset from "../../../assets/bank/loan-product-v1.png";
+import { LOAN_AMOUNT_UNIT } from "../utils/loanMetrics";
 
 /** 클래스 합치기 헬퍼 */
 const cx = (...classes) => classes.filter(Boolean).join(" ");
@@ -234,6 +235,7 @@ function BankLoanTab({
   const canApply =
     Boolean(selectedLoanProductId) &&
     enteredAmount > 0 &&
+    enteredAmount % LOAN_AMOUNT_UNIT === 0 &&
     !isSubmitting &&
     isEligible(selectedProduct) &&
     (!Number.isFinite(availableLoanLimit) ||
@@ -487,6 +489,8 @@ function BankLoanTab({
                     <input
                       id="loan-amount"
                       type="number"
+                      step={LOAN_AMOUNT_UNIT}
+                      min={0}
                       value={loanAmount}
                       onChange={(event) => setLoanAmount(event.target.value)}
                       placeholder="0"
@@ -497,7 +501,7 @@ function BankLoanTab({
                     </span>
                   </div>
                   <div className="mt-2 grid grid-cols-4 gap-2">
-                    {[100, 500, 1000].map((amount) => (
+                    {[1000, 5000, 10000].map((amount) => (
                       <button
                         key={amount}
                         type="button"
@@ -512,13 +516,24 @@ function BankLoanTab({
                       disabled={!Number.isFinite(availableLoanLimit)}
                       onClick={() =>
                         Number.isFinite(availableLoanLimit) &&
-                        setLoanAmount(String(Math.floor(availableLoanLimit)))
+                        setLoanAmount(
+                          String(
+                            Math.floor(availableLoanLimit / LOAN_AMOUNT_UNIT) *
+                              LOAN_AMOUNT_UNIT,
+                          ),
+                        )
                       }
                       className="rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       최대
                     </button>
                   </div>
+                  {enteredAmount % LOAN_AMOUNT_UNIT !== 0 ? (
+                    <p className="mt-3 text-xs font-bold text-rose-500">
+                      대출은 {formatBankMoney(LOAN_AMOUNT_UNIT)}
+                      {currencyUnit} 단위로만 받을 수 있어요.
+                    </p>
+                  ) : null}
                   <p className="mt-3 text-xs font-medium text-slate-500">
                     남은 한도{" "}
                     {Number.isFinite(availableLoanLimit)

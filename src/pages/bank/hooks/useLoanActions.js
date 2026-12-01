@@ -1,5 +1,6 @@
 import { useState, useCallback } from "react";
 import { buildLoanQuote } from "../utils/bankUtils";
+import { LOAN_AMOUNT_UNIT } from "../utils/loanMetrics";
 import { useFeedback } from "../../../contexts/FeedbackContext";
 import {
   bankCommandApi,
@@ -33,6 +34,13 @@ export default function useLoanActions({
     const amountNum = Number(loanAmount);
     if (amountNum <= 0 || Number.isNaN(amountNum)) {
       showFeedback("금액을 정확히 입력해 주세요.", "warning");
+      return;
+    }
+    if (amountNum % LOAN_AMOUNT_UNIT !== 0) {
+      showFeedback(
+        `대출은 ${LOAN_AMOUNT_UNIT.toLocaleString()} 단위로만 받을 수 있어요.`,
+        "warning",
+      );
       return;
     }
 
