@@ -519,6 +519,7 @@ const ClassroomViewer = ({
         desk={selectedDesk}
         classId={classId}
         acquisitionTaxRate={config.acquisitionTaxRate}
+        creditTierBenefits={config.creditTierBenefits}
         capitalGainsTaxRate={config.capitalGainsTaxRate}
         saleTemplate={config.saleTemplate}
         saleSpecialTerms={config.saleSpecialTerms}

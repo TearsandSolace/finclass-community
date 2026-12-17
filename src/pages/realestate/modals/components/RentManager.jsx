@@ -18,6 +18,7 @@ import {
 } from '../../../../utils/kstDate';
 
 import { useRealEstate } from '../../hooks/useRealEstate';
+import { calculateRentDiscount, getCreditTierRealEstateBenefit } from '../../utils/creditTierBenefits';
 import {
   calculateCumulativeRentCharge,
   calculateRentAmountFromDays,
@@ -51,6 +52,7 @@ const RentManager = ({
   rentLimitRate,
   officialPriceRatio = 70,
   systemEnabled = true,
+  creditTierBenefits = null,
 }) => {
   const { userData: user, isTeacher, isAccountSwitching, formatCurrency } = useUser();
   const { showFeedback } = useFeedback();
@@ -185,6 +187,13 @@ const RentManager = ({
         requestedDays: normalizedPaymentDays,
       })
     : calculateRentAmountFromDays(weeklyRent, normalizedPaymentDays);
+  // 신용등급 임대료 감면 (차액은 국가가 임대인에게 대신 낸다)
+  const rentDiscountAmount = calculateRentDiscount({
+    rentDiscountPerWeek: getCreditTierRealEstateBenefit(creditTierBenefits, user).rentDiscountPerWeek,
+    paymentDays: normalizedPaymentDays,
+    totalRentAmount: paymentAmount,
+  });
+  const tenantPayAmount = Math.max(0, paymentAmount - rentDiscountAmount);
   const paymentLabel = normalizedPaymentDays > 0 && normalizedPaymentDays % 7 === 0
     ? `${normalizedPaymentDays / 7}주`
     : `${normalizedPaymentDays}일`;
@@ -355,7 +364,7 @@ const RentManager = ({
 
     await payRent({
       deskId: desk.id,
-      amount: paymentAmount,
+      amount: tenantPayAmount,
       days: normalizedPaymentDays,
       label: paymentLabel,
     });
@@ -948,8 +957,11 @@ const RentManager = ({
 
             <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-right">
               <p className="text-[10px] font-bold uppercase text-slate-400">예상 납부 금액</p>
-              <p className="mt-0.5 text-base font-black text-slate-800">{formatCurrency(paymentAmount)}</p>
-              <p className="text-[11px] font-semibold text-slate-500">{paymentLabel}</p>
+              <p className="mt-0.5 text-base font-black text-slate-800">{formatCurrency(tenantPayAmount)}</p>
+              <p className="text-[11px] font-semibold text-slate-500">
+                {paymentLabel}
+                {rentDiscountAmount > 0 ? ` · 신용등급 감면 -${formatCurrency(rentDiscountAmount)}` : ''}
+              </p>
             </div>
           </div>
 
@@ -983,7 +995,7 @@ const RentManager = ({
           >
             {isContractPaymentPending
               ? '위의 ‘보증금 납부’를 먼저 완료해주세요'
-              : `${formatCurrency(paymentAmount)} · ${paymentLabel} 납부`}
+              : `${formatCurrency(tenantPayAmount)} · ${paymentLabel} 납부`}
           </Button>
         </div>
       )}

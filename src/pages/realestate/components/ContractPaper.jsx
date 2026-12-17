@@ -5,6 +5,7 @@ import SignaturePad from '../../../components/ui/SignaturePad';
 import PaymentConfirmationModal from './PaymentConfirmationModal';
 import { useFeedback } from '../../../contexts/FeedbackContext';
 import { renderRealEstateContractTemplate } from '../utils/contractTemplate';
+import { applyAcquisitionTaxDiscount } from '../utils/creditTierBenefits';
 import { sanitizeRichHtml } from '../../../utils/sanitizeRichHtml';
 import { formatDateInKST, formatDateKeyInKST } from '../../../utils/kstDate';
 
@@ -49,6 +50,7 @@ const ContractPaper = ({
     canManageContract = false,
     loading,
     acquisitionTaxRate = null,  // ✅ 기본값 null (미적용)
+    acquisitionTaxDiscountRate = 0, // 매수인 신용등급 취득세 감면율 (%)
     capitalGainsTaxRate = null, // ✅ 기본값 null (미적용)
     contractTemplate = '',      // ✅ 계약서 양식 추가
     classDisplayName = ''
@@ -113,8 +115,12 @@ const ContractPaper = ({
     const contractDeskLabel = getContractDeskLabel(desk);
 
     // 1. [매수인] 취득세 계산 (세율이 null이면 0)
-    const acquisitionTax = acquisitionTaxRate != null 
-        ? Math.floor(price * (acquisitionTaxRate / 100)) 
+    // 매수인 신용등급 감면을 적용하고 100 단위로 내린다 (서버와 같은 계산)
+    const acquisitionTax = acquisitionTaxRate != null
+        ? applyAcquisitionTaxDiscount(
+            Math.floor(price * (acquisitionTaxRate / 100)),
+            isBuyer ? acquisitionTaxDiscountRate : 0,
+        )
         : 0;
     const totalCost = price + acquisitionTax;
 
@@ -296,7 +302,10 @@ const ContractPaper = ({
                                 <span>{formatCurrency(price)}</span>
                             </div>
                             <div className="flex justify-between text-slate-500">
-                                <span>취득세 ({acquisitionTaxRate}%)</span>
+                                <span>
+                                    취득세 ({acquisitionTaxRate}%
+                                    {acquisitionTaxDiscountRate > 0 ? `, 신용등급 ${acquisitionTaxDiscountRate}% 감면` : ''})
+                                </span>
                                 <span className="text-red-500">+ {formatCurrency(acquisitionTax)}</span>
                             </div>
                             <div className="border-t border-blue-200 my-2 pt-2 flex justify-between items-center">

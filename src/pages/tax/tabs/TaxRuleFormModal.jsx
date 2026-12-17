@@ -62,7 +62,19 @@ const TARGET_MODE_OPTIONS = [
     title: "신용등급",
     description: "선택한 신용등급 학생에게만 적용합니다.",
   },
+  {
+    value: "seat_same_gender_partner",
+    title: "자리: 동성 짝",
+    description: "바로 옆 짝이 같은 성별인 학생에게 자동으로 적용합니다.",
+  },
+  {
+    value: "seat_same_team_as_before",
+    title: "자리: 같은 모둠원",
+    description: "직전 자리 배치 때도 같은 모둠이던 친구와 또 같은 모둠인 학생에게 자동으로 적용합니다.",
+  },
 ];
+
+const SEAT_TARGET_MODES = ["seat_same_gender_partner", "seat_same_team_as_before"];
 
 const getPath = (type, classId, docId = null) => {
   if (!classId) {
@@ -205,7 +217,9 @@ const getInitialFormState = (initialData) => {
       calculationMode === "progressive"
         ? calculationConfig.brackets
         : createDefaultProgressiveBrackets(),
-    targetMode: ["individual", "credit_tier"].includes(targetType) ? targetType : "all",
+    targetMode: ["individual", "credit_tier", ...SEAT_TARGET_MODES].includes(targetType)
+      ? targetType
+      : "all",
     selectedStudentUids:
       targetType === "individual" && Array.isArray(initialData?.targetValue)
         ? initialData.targetValue
@@ -491,6 +505,8 @@ const TaxRuleFormModal = ({
       }
       targetType = "credit_tier";
       targetValue = formData.selectedCreditTierIds;
+    } else if (SEAT_TARGET_MODES.includes(formData.targetMode)) {
+      targetType = formData.targetMode;
     }
 
     const calculationPayload = buildCalculationPayload();
@@ -824,6 +840,15 @@ const TaxRuleFormModal = ({
                     학생을 선택하지 않으면 전체 학생에게 적용됩니다.
                   </p>
                 </div>
+              ) : null}
+
+              {SEAT_TARGET_MODES.includes(formData.targetMode) ? (
+                <p className="text-xs leading-5 text-slate-600">
+                  급여를 줄 때마다 지금 자리 배치를 보고 대상 학생을 자동으로 고릅니다.
+                  {formData.targetMode === "seat_same_gender_partner"
+                    ? " 같은 줄에 붙어 앉은 짝의 성별을 학생 정보의 성별로 비교합니다."
+                    : " 모둠은 자리 배치의 모둠 색(1~6모둠)으로 판단하고, 자리를 바꿔 저장할 때 직전 모둠을 기억합니다."}
+                </p>
               ) : null}
 
               {formData.targetMode === "credit_tier" ? (

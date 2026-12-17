@@ -25,6 +25,14 @@ const { getGlobalConfig, canUseFeature } = require("../utils/planManager"); // c
 const {
     calculatePayrollPensionContribution,
 } = require("../utils/classFundPension");
+const { readRealEstateLayout } = require("../utils/realEstateStorage");
+const {
+    SEAT_TAX_TARGET_TYPES,
+    findSeatPartnerUids,
+    hasSameGenderPartner,
+    isSameTeamAsBefore,
+    usesSeatTaxRules,
+} = require("../utils/seatTax");
 
 const PAYROLL_OPTS = {
     region: "asia-northeast3",
@@ -795,8 +803,18 @@ function calculateDetailedPayslip({ student, jobs, jobDefs, taxRules, classData,
             Array.isArray(rule.targetValue) &&
             rule.targetValue.includes(student.uid);
         const appliesCreditTier = (rule.targetType === "credit_tier" && isCreditTierRuleMatch(student, rule.targetValue));
+        // 자리세: 자리 배치에 따라 자동으로 대상이 정해진다.
+        const appliesSeatGender = (
+            rule.targetType === SEAT_TAX_TARGET_TYPES.SAME_GENDER_PARTNER &&
+            student?.seatTaxFlags?.sameGenderPartner === true
+        );
+        const appliesSeatTeam = (
+            rule.targetType === SEAT_TAX_TARGET_TYPES.SAME_TEAM_AS_BEFORE &&
+            student?.seatTaxFlags?.sameTeamAsBefore === true
+        );
 
-        if (!(appliesAll || appliesJob || appliesIndiv || appliesCreditTier)) return;
+        if (!(appliesAll || appliesJob || appliesIndiv || appliesCreditTier ||
+            appliesSeatGender || appliesSeatTeam)) return;
 
         const normalizedCalculation = getNormalizedTaxRuleCalculation(rule);
 
@@ -872,6 +890,34 @@ function calculateDetailedPayslip({ student, jobs, jobDefs, taxRules, classData,
 /* ??????????????????????????????????????????????????????????????
  * 湲됱뿬 吏湲??꾨줈?몄꽌 (?몃옖??뀡 ?ㅽ뻾遺)
  * ?????????????????????????????????????????????????????????????? */
+async function readSeatTaxFlags(tx, { classId, studentUid, student }) {
+    const layoutRef = db.doc(`classes/${classId}/real_estate/layout`);
+    const [layoutSnap, placementSnap, groupingSnap] = await Promise.all([
+        readRealEstateLayout(db, layoutRef, tx),
+        tx.get(db.doc(`classes/${classId}/real_estate/placement`)),
+        tx.get(db.doc(`classes/${classId}/real_estate/grouping`)),
+    ]);
+    const groups = layoutSnap?.exists ? (layoutSnap.data()?.groups || []) : [];
+    const partnerUids = findSeatPartnerUids({
+        groups,
+        placementData: placementSnap.exists ? placementSnap.data() : null,
+        studentUid,
+    });
+    const partnerSnaps = await Promise.all(partnerUids.map((uid) =>
+        tx.get(db.doc(`classes/${classId}/students/${uid}`))));
+    const partnerGenders = partnerSnaps
+        .filter((snap) => snap.exists)
+        .map((snap) => snap.data()?.gender);
+    return {
+        partnerUids,
+        sameGenderPartner: hasSameGenderPartner(student?.gender, partnerGenders),
+        sameTeamAsBefore: isSameTeamAsBefore(
+            groupingSnap.exists ? groupingSnap.data() : {},
+            studentUid,
+        ),
+    };
+}
+
 async function processStudentUnifiedPayroll(tx, {
     classId,
     studentUid,
@@ -980,9 +1026,19 @@ async function processStudentUnifiedPayroll(tx, {
     const jobs = (student.jobs || []).filter(j => j && j !== "?놁쓬");
     if (jobs.length === 0) throw new Error(`${student.name || studentName}: 배정된 직업이 없습니다.`);
 
+    // 자리세 규칙이 켜져 있을 때만 자리 배치를 읽는다 (읽기는 쓰기보다 먼저).
+    const seatTaxFlags = usesSeatTaxRules(enabledTaxRules)
+        ? await readSeatTaxFlags(tx, { classId, studentUid, student })
+        : null;
+
     // 湲됱뿬 怨꾩궛
     const payslip = calculateDetailedPayslip({
-        student: { uid: studentUid, name: student.name, creditTier: student.creditTier || null },
+        student: {
+            uid: studentUid,
+            name: student.name,
+            creditTier: student.creditTier || null,
+            seatTaxFlags,
+        },
         jobs,
         jobDefs: jobDefsSnap.docs.map(d => d.data()),
         taxRules: enabledTaxRules,

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Power, Save } from 'lucide-react';
 import { Button, ToggleSwitch } from '../../../components/ui';
 import TaxTab from './components/TaxTab';
+import CreditTierBenefitSettings from './components/CreditTierBenefitSettings';
 import { getDefaultSaleSpecialTerms } from '../utils/contractTemplate';
 
 const toNumber = (value, fallback) => {
@@ -25,6 +26,10 @@ const normalizeConfigForForm = (raw) => {
     holdingTaxEnabled: data.holdingTaxEnabled === true,
     holdingTaxRate: toNumber(data.holdingTaxRate, 0),
     holdingTaxCutoverAt: data?.holdingTaxCutoverAt || null,
+    creditTierBenefits:
+      data?.creditTierBenefits && typeof data.creditTierBenefits === 'object'
+        ? data.creditTierBenefits
+        : { byTier: {} },
     saleTemplate: typeof data.saleTemplate === 'string' ? data.saleTemplate : '',
     saleSpecialTerms:
       typeof data.saleSpecialTerms === 'string' && data.saleSpecialTerms.trim().length > 0
@@ -51,6 +56,7 @@ const AdminRealEstateSettings = ({
   const [holdingTaxEnabled, setHoldingTaxEnabled] = useState(false);
   const [holdingTaxRate, setHoldingTaxRate] = useState(0);
   const [holdingTaxCutoverAt, setHoldingTaxCutoverAt] = useState(null);
+  const [creditTierBenefits, setCreditTierBenefits] = useState({ byTier: {} });
 
   useEffect(() => {
     const normalized = normalizeConfigForForm(initialConfig);
@@ -67,6 +73,7 @@ const AdminRealEstateSettings = ({
     setHoldingTaxEnabled(normalized.holdingTaxEnabled);
     setHoldingTaxRate(normalized.holdingTaxRate);
     setHoldingTaxCutoverAt(normalized.holdingTaxCutoverAt);
+    setCreditTierBenefits(normalized.creditTierBenefits);
   }, [initialConfig]);
 
   const handleSave = async () => {
@@ -84,6 +91,7 @@ const AdminRealEstateSettings = ({
       holdingTaxEnabled,
       holdingTaxRate: toNumber(holdingTaxRate, 0),
       holdingTaxCutoverAt,
+      creditTierBenefits,
       saleTemplate:
         typeof initialConfig?.saleTemplate === 'string'
           ? initialConfig.saleTemplate
@@ -146,6 +154,11 @@ const AdminRealEstateSettings = ({
             setHoldingTaxRate={setHoldingTaxRate}
             holdingTaxCutoverAt={holdingTaxCutoverAt}
           />
+        <CreditTierBenefitSettings
+          value={creditTierBenefits}
+          onChange={setCreditTierBenefits}
+          disabled={!isConfigEnabled}
+        />
       </div>
 
       <div className="sticky bottom-0 z-10 flex justify-end border-t bg-slate-50 p-4">

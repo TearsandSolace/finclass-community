@@ -21,6 +21,7 @@ import RentManager from './components/RentManager';
 import TransactionHistory from './components/TransactionHistory';
 import { getDeskRentStatus, getWeeklyRentAmount } from '../utils/rentStatus';
 import { resolveSaleContractTemplate } from '../utils/contractTemplate';
+import { getCreditTierRealEstateBenefit } from '../utils/creditTierBenefits';
 import { getFundRealEstateTradeLockReason } from '../utils/fundRealEstateTradeState';
 import { getClassroomSeatStatus } from '../utils/classroomSeatStatus';
 
@@ -83,6 +84,7 @@ const SeatTradeModal = ({
   rentLimitRate = 0,
   officialPriceRatio = 70,
   systemEnabled = true,
+  creditTierBenefits = null,
 }) => {
   const {
     userData: user,
@@ -645,6 +647,9 @@ const SeatTradeModal = ({
           canManageContract={canActAsTeacher}
           loading={hookLoading}
           acquisitionTaxRate={acquisitionTaxRate}
+          acquisitionTaxDiscountRate={
+            getCreditTierRealEstateBenefit(creditTierBenefits, user).acquisitionTaxDiscountRate
+          }
           capitalGainsTaxRate={capitalGainsTaxRate}
           contractTemplate={resolvedContractTemplate}
           classDisplayName={classDisplayName}
@@ -660,6 +665,7 @@ const SeatTradeModal = ({
             rentLimitRate={rentLimitRate}
             officialPriceRatio={officialPriceRatio}
             systemEnabled={systemEnabled}
+            creditTierBenefits={creditTierBenefits}
           />
         )}
 

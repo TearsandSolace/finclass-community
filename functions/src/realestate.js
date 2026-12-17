@@ -10,6 +10,11 @@ const { onSchedule } = require("firebase-functions/v2/scheduler");
 
 const { stageTaxIncome } = require("../utils/taxIncome");
 const { stageTaxExpense } = require("../utils/taxExpense");
+const {
+    applyAcquisitionTaxDiscount,
+    calculateRentDiscount,
+    getCreditTierRealEstateBenefit,
+} = require("../utils/seatTax");
 const { stageActivityLog } = require("../utils/logUtils");
 const {
     assertCanOperateClassFund,
@@ -1102,7 +1107,12 @@ exports.executeRealEstateTransaction = onCall(async (request) => {
             throw new HttpsError("failed-precondition", "매물 가격이 올바르지 않습니다. 판매 가격을 다시 설정해 주세요.");
         }
 
-        const acquisitionTax = Math.floor(tradePrice * (acqRate / 100));
+        // 신용등급 취득세 감면을 적용하고 100 단위로 내린다 (10원 단위가 나오지 않게).
+        const buyerTierBenefit = getCreditTierRealEstateBenefit(configData, buyerData);
+        const acquisitionTax = applyAcquisitionTaxDiscount(
+            Math.floor(tradePrice * (acqRate / 100)),
+            buyerTierBenefit.acquisitionTaxDiscountRate,
+        );
 
         let capitalGainsTax = 0;
         if (!isStateOwned && capRate > 0) {
@@ -3016,9 +3026,18 @@ exports.payRent = onCall(async (request) => {
             throw new HttpsError("failed-precondition", "임대료가 설정되어 있지 않습니다.");
         }
 
+        // 신용등급 임대료 감면: 임차인은 덜 내고, 개인 임대인 몫은 국가가 대신 채운다.
+        const tierBenefit = getCreditTierRealEstateBenefit(config, tenantData);
+        const rentDiscountAmount = calculateRentDiscount({
+            rentDiscountPerWeek: tierBenefit.rentDiscountPerWeek,
+            paymentDays,
+            totalRentAmount,
+        });
+        const tenantPayAmount = totalRentAmount - rentDiscountAmount;
+
         const tenantBalance = tenantData.assets?.cash || 0;
-        if (tenantBalance < totalRentAmount) {
-            throw new HttpsError("resource-exhausted", `잔액이 부족합니다. (필요 금액: ${totalRentAmount.toLocaleString()})`);
+        if (tenantBalance < tenantPayAmount) {
+            throw new HttpsError("resource-exhausted", `잔액이 부족합니다. (필요 금액: ${tenantPayAmount.toLocaleString()})`);
         }
 
         const now = startOfDayInKST(new Date());
@@ -3059,27 +3078,32 @@ exports.payRent = onCall(async (request) => {
             ? `${paymentWeeks}주`
             : `${paymentDays}일`;
 
-        transaction.update(tenantRef, {
-            "assets.cash": FieldValue.increment(-totalRentAmount),
-        });
+        if (tenantPayAmount > 0) {
+            transaction.update(tenantRef, {
+                "assets.cash": FieldValue.increment(-tenantPayAmount),
+            });
+        }
 
         const ownerUid = desk.ownerId;
         const isStateOwned = !ownerUid;
         let paymentWithheldTaxAmount = 0;
+        const discountNote = rentDiscountAmount > 0
+            ? `, 신용등급 감면 -${rentDiscountAmount.toLocaleString()}`
+            : "";
 
         stageActivityLog(transaction, classId, {
             studentUid: tenantUid,
             type: "expense",
             category: "real_estate",
             subCategory: "rent_pay",
-            amount: totalRentAmount,
-            description: `${resolvedDeskLabel} 임대료 납부 (${paymentLabel})`,
+            amount: tenantPayAmount,
+            description: `${resolvedDeskLabel} 임대료 납부 (${paymentLabel}${discountNote})`,
             currency: "class_currency",
-            taxEvent: isStateOwned ? {
+            taxEvent: isStateOwned && tenantPayAmount > 0 ? {
                 sourceKey: "realEstateStateRent",
                 taxCategory: "state_revenue",
                 taxType: "state_rent",
-                amount: totalRentAmount,
+                amount: tenantPayAmount,
             } : null,
         }, logContext);
 
@@ -3103,6 +3127,9 @@ exports.payRent = onCall(async (request) => {
             ownerId: desk.ownerId || "STATE",
             ownerName,
             amount: totalRentAmount,
+            tenantPaidAmount: tenantPayAmount,
+            creditTierDiscountAmount: rentDiscountAmount,
+            creditTierKey: tierBenefit.tierKey,
             days: paymentDays,
             weeks: paymentWeeks,
             aggregateBatchKey: batchKey,
@@ -3128,14 +3155,14 @@ exports.payRent = onCall(async (request) => {
             validUntil: admin.firestore.Timestamp.fromDate(newPaidUntil),
         });
 
-        if (isStateOwned) {
+        if (isStateOwned && tenantPayAmount > 0) {
             const stateTaxId = `realestate_rent_state_${batchKey}`;
             const stateTaxLineId = `${paymentLineKey}_state_rent`;
             const stateTaxResult = stageTaxIncome(
                 transaction,
                 classId,
                 {
-                    amount: totalRentAmount,
+                    amount: tenantPayAmount,
                     taxType: "state_rent",
                     description: `${resolvedDeskLabel} 임대료 수익 (국유지)`,
                     studentUid: tenantUid,
@@ -3160,7 +3187,7 @@ exports.payRent = onCall(async (request) => {
                     detailLines: [
                         {
                             id: stateTaxLineId,
-                            amount: totalRentAmount,
+                            amount: tenantPayAmount,
                             source: "real_estate",
                             taxType: "state_rent",
                             description: `${resolvedDeskLabel} 임대료 수익 (국유지)`,
@@ -3188,7 +3215,28 @@ exports.payRent = onCall(async (request) => {
                     stateTaxLineId,
                 );
             }
-        } else {
+        } else if (!isStateOwned) {
+            if (rentDiscountAmount > 0) {
+                // 감면해 준 만큼 국가가 대신 임대인에게 낸다.
+                stageTaxExpense(
+                    transaction,
+                    classId,
+                    {
+                        amount: rentDiscountAmount,
+                        description: `${resolvedDeskLabel} 신용등급 임대료 감면 (${tenantData.name || "임차인"})`,
+                        source: "real_estate",
+                        expenseType: "rent_credit_tier_discount",
+                        category: "real_estate",
+                        studentUid: tenantUid,
+                        studentName: tenantData.name || null,
+                    },
+                    "system",
+                    {
+                        ...logContext,
+                        customId: `realestate_rent_discount_${batchKey}`,
+                    },
+                );
+            }
             const incomeTaxSnapshot = buildRealEstateRentIncomeTaxSnapshot({
                 grossAmount: totalRentAmount,
                 config,
@@ -3309,8 +3357,12 @@ exports.payRent = onCall(async (request) => {
 
         const response = {
             success: true,
-            message: `${paymentLabel} 임대료 납부가 완료되었습니다.`,
+            message: rentDiscountAmount > 0
+                ? `${paymentLabel} 임대료 납부가 완료되었습니다. (신용등급 감면 ${rentDiscountAmount.toLocaleString()})`
+                : `${paymentLabel} 임대료 납부가 완료되었습니다.`,
             newPaidUntil: newPaidUntil.toISOString(),
+            paidAmount: tenantPayAmount,
+            discountAmount: rentDiscountAmount,
         };
         transaction.set(operationRef, {
             type: "rent_payment",

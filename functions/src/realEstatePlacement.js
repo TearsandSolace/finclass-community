@@ -9,6 +9,7 @@ const { mergeAssignments, buildGrouping, validateConstraints } = require("../uti
 const db = admin.firestore();
 const { FieldValue, Timestamp } = admin.firestore;
 const { stageSeatChangeRentSettlements } = require("../utils/seatChangeRentSettlement");
+const { carryGroupingHistory, getKstDayKey } = require("../utils/seatTax");
 const { stageActivityLog } = require("../utils/logUtils");
 const { stageTaxExpense } = require("../utils/taxExpense");
 const { getGlobalConfig } = require("../utils/planManager");
@@ -89,9 +90,10 @@ exports.saveRealEstateAssignments = onCall({ region: "asia-northeast3" }, async 
     const classRef = db.doc(`classes/${classId}`);
     const globalConfig = await getGlobalConfig();
     return runRealEstateTransaction(db, async (transaction) => {
-        const [snap, classSnap] = await Promise.all([
+        const [snap, classSnap, groupingSnap] = await Promise.all([
             readRealEstateLayout(db, layoutRef, transaction),
             transaction.get(classRef),
+            transaction.get(groupingRef),
         ]);
         if (!snap.exists) throw new HttpsError("not-found", "교실 배치가 없습니다.");
         const current = snap.data();
@@ -141,7 +143,12 @@ exports.saveRealEstateAssignments = onCall({ region: "asia-northeast3" }, async 
             editorRevision: revision + 1, lastEditorRequestId: requestId,
             lastEditorRequestHash: payloadHash,
         });
-        transaction.set(groupingRef, buildGrouping(nextGroups, updatedAt));
+        // 모둠 자리세를 위해 '직전 배치의 모둠'도 함께 기억한다.
+        transaction.set(groupingRef, carryGroupingHistory(
+            groupingSnap.exists ? groupingSnap.data() : null,
+            buildGrouping(nextGroups, updatedAt),
+            getKstDayKey(new Date()),
+        ));
         return {
             revision: revision + 1,
             rentSettlements: settlements.map((item) => ({

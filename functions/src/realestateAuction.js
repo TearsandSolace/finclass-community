@@ -7,6 +7,7 @@ const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { onTaskDispatched } = require("firebase-functions/v2/tasks");
 const { stageActivityLog } = require("../utils/logUtils");
+const { applyAcquisitionTaxDiscount, getCreditTierRealEstateBenefit } = require("../utils/seatTax");
 const { getGlobalConfig } = require("../utils/planManager");
 const { isClassFundOwnedDesk } = require("../utils/classFundRealEstatePolicy");
 const {
@@ -322,7 +323,11 @@ const buildAuctionSettlement = ({ config, finalPrice }) => {
     const safeFinalPrice = Math.max(0, Math.floor(Number(finalPrice || 0)));
     const acquisitionTaxRate =
         config?.acquisitionTaxEnabled === false ? 0 : Math.max(0, Number(config?.acquisitionTaxRate || 0));
-    const acquisitionTax = Math.floor(safeFinalPrice * (acquisitionTaxRate / 100));
+    // 취득세는 100 단위로 내림 (10원 단위가 나오지 않게)
+    const acquisitionTax = applyAcquisitionTaxDiscount(
+        Math.floor(safeFinalPrice * (acquisitionTaxRate / 100)),
+        0,
+    );
     const officialPriceRatio = Number.isFinite(Number(config?.officialPriceRatio))
         ? Number(config.officialPriceRatio)
         : 70;
@@ -1122,9 +1127,21 @@ exports.updateRealEstateAuctionState = onCall(async (request) => {
 
             const winnerData = winnerSnap.data() || {};
             const winnerName = resolveStudentName(winnerData, auction.winnerName || "익명");
-            const settlement = auction.settlement && typeof auction.settlement === "object"
+            const baseSettlement = auction.settlement && typeof auction.settlement === "object"
                 ? auction.settlement
                 : buildAuctionSettlement({ config, finalPrice: auction.currentBid });
+            // 낙찰자 신용등급 취득세 감면 (100 단위 내림)
+            const winnerTierBenefit = getCreditTierRealEstateBenefit(config, winnerData);
+            const discountedAcquisitionTax = applyAcquisitionTaxDiscount(
+                Number(baseSettlement.acquisitionTax || 0),
+                winnerTierBenefit.acquisitionTaxDiscountRate,
+            );
+            const settlement = {
+                ...baseSettlement,
+                acquisitionTax: discountedAcquisitionTax,
+                acquisitionTaxDiscountRate: winnerTierBenefit.acquisitionTaxDiscountRate,
+                totalDue: Math.max(0, Number(baseSettlement.finalPrice || 0)) + discountedAcquisitionTax,
+            };
             const resolvedDeskLabel = auction.deskLabel || getResolvedDeskLabel(targetDesk);
             const unnamedOwnerFallback = "\uC774\uB984 \uC5C6\uC74C";
             const originalOwnerUid = auction.source === "foreclosure"

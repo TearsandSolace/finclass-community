@@ -362,6 +362,14 @@ const TaxRuleTab = ({
       );
     }
 
+    // 자리세는 자리 배치에 따라 급여 지급 때 자동으로 대상이 정해진다.
+    if (
+      rule.targetType === "seat_same_gender_partner" ||
+      rule.targetType === "seat_same_team_as_before"
+    ) {
+      return true;
+    }
+
     if (rule.targetType === "credit_tier") {
       if (!Array.isArray(rule.targetValue) || rule.targetValue.length === 0) return false;
       const myTierKeys = new Set(getMyCreditTierKeys().map((value) => normalizeTierKey(value)));
@@ -439,6 +447,14 @@ const TaxRuleTab = ({
   };
 
   const getManagerTargetDisplay = (rule) => {
+    if (rule?.targetType === "seat_same_gender_partner") {
+      return { primary: "자동: 옆 짝이 동성", secondary: "급여 지급 때 자리 배치로 판단" };
+    }
+
+    if (rule?.targetType === "seat_same_team_as_before") {
+      return { primary: "자동: 직전 배치와 같은 모둠원", secondary: "급여 지급 때 자리 배치로 판단" };
+    }
+
     if (rule?.targetType === "credit_tier") {
       const selectedTiers = Array.isArray(rule.targetValue) ? rule.targetValue.filter(Boolean) : [];
       const selectedTierLabels = selectedTiers.map(getReadableTierLabel);
