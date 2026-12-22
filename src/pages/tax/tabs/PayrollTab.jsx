@@ -31,6 +31,7 @@ import useDragSelection from "../../../hooks/useDragSelection";
 import JobAssignByXLSX from "../components/JobAssignByXLSX";
 import StudentJobAssignmentModal from "../components/StudentJobAssignmentModal";
 import { usePayrollManager } from "../hooks/usePayrollManager";
+import { formatSchoolWeek } from "../../../utils/schoolWeek";
 import { useStudentJobAssignmentManager } from "../hooks/useStudentJobAssignmentManager";
 import BulkBonusPaymentModal from "../modals/BulkBonusPaymentModal";
 import BulkIncentivePaymentModal from "../modals/BulkIncentivePaymentModal";
@@ -197,6 +198,8 @@ const formatAutomationDateTime = (value) => {
     handleToggleStudentGroupSelection,
     handleClearSelectedStudents,
     hasPayrollPermission,
+    unpaidWeeks,
+    selectUnpaidWeek,
   } = usePayrollManager(classId, students, jobDefinitions, taxRules, payslips);
   const {
     isSavingAssignments,
@@ -685,6 +688,22 @@ const formatAutomationDateTime = (value) => {
         >
           <Card.Header>
             <div className="flex w-full flex-col gap-4">
+              {unpaidWeeks.length > 0 && (
+                <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 p-3">
+                  <p className="text-sm font-black text-amber-800">아직 안 준 주급이 있어요. 지금 지급할까요?</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {unpaidWeeks.map((week) => (
+                      <Button key={week.weekStart} size="sm" kind="outline" tone="amber" disabled={processingPayroll}
+                        onClick={() => {
+                          selectUnpaidWeek(week);
+                          setIsPayrollReviewOpen(true);
+                        }}>
+                        {formatSchoolWeek(week.weekStart)} · {week.studentUids.length}명
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+              )}
               <div
                 className="flex flex-col justify-between gap-3 xl:flex-row xl:items-center"
                 data-tour="tax-payroll-period"

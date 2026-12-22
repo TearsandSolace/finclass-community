@@ -1,6 +1,7 @@
 import { appConfirm } from "../../../utils/appDialogs";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import dayjs from "dayjs";
+import { getPayableWeeks, getSchoolWeekEnd, getSchoolWeekStart } from "../../../utils/schoolWeek";
 
 import { useUser } from "../../../contexts/UserContext";
 import { useFeedback } from "../../../contexts/FeedbackContext";
@@ -23,7 +24,11 @@ export const usePayrollManager = (
   const hasPayrollPermission = hasPermission("labor_admin");
 
   const [editedStudentJobs, setEditedStudentJobs] = useState({});
-  const [paymentStartDate, setPaymentStartDate] = useState(dayjs().format("YYYY-MM-DD"));
+  const [paymentStartDate, setPaymentStartDateRaw] = useState(() => getSchoolWeekStart());
+  // 어느 날을 골라도 그 주 월요일로 맞춘다.
+  const setPaymentStartDate = useCallback((value) => {
+    if (value) setPaymentStartDateRaw(getSchoolWeekStart(value));
+  }, []);
   const [numberOfWeeksToPay, setNumberOfWeeksToPay] = useState(1);
   const [calculatedEndDate, setCalculatedEndDate] = useState("");
   const [selectedStudentsForPayroll, setSelectedStudentsForPayroll] = useState(new Set());
@@ -105,8 +110,8 @@ export const usePayrollManager = (
 
       const studentPayslips = allPayslipsCache.get(studentUid) || [];
       const targetId = `${studentUid}_${dayjs(startDate).format("YYYY-MM-DD")}_${numWeeks}`;
-      const targetStart = dayjs(startDate).startOf("day");
-      const targetEnd = targetStart.add(numWeeks * 7 - 1, "day");
+      const targetStart = dayjs(getSchoolWeekStart(startDate));
+      const targetEnd = dayjs(getSchoolWeekEnd(startDate, numWeeks));
 
       const toJsDate = (value) => {
         if (!value) return null;
@@ -130,8 +135,8 @@ export const usePayrollManager = (
         }
         if (!payEndDate) return false;
 
-        const payStart = dayjs(payStartDate).startOf("day");
-        const payEnd = dayjs(payEndDate).startOf("day");
+        const payStart = dayjs(getSchoolWeekStart(payStartDate));
+        const payEnd = dayjs(getSchoolWeekEnd(payStartDate, Number(payslip?.numberOfWeeksPaid) || 1));
         return !payEnd.isBefore(targetStart, "day") && !payStart.isAfter(targetEnd, "day");
       });
     },
@@ -420,13 +425,36 @@ export const usePayrollManager = (
 
   useEffect(() => {
     if (paymentStartDate && numberOfWeeksToPay > 0) {
-      setCalculatedEndDate(
-        dayjs(paymentStartDate).add(numberOfWeeksToPay * 7 - 1, "day").format("YYYY-MM-DD"),
-      );
+      setCalculatedEndDate(getSchoolWeekEnd(paymentStartDate, numberOfWeeksToPay));
     }
   }, [paymentStartDate, numberOfWeeksToPay]);
 
+  // 금요일이 지났는데 주급을 못 받은 학생이 있는 주
+  const unpaidWeeks = useMemo(() => {
+    const paidDates = Array.from(allPayslipsCache.values()).flat()
+      .filter((payslip) => normalizePayslipType(payslip?.slipType) === "salary")
+      .map((payslip) => payslip?.paymentStartDate?.toDate?.() || payslip?.paymentStartDate)
+      .filter(Boolean)
+      .map((value) => dayjs(value).format("YYYY-MM-DD"))
+      .sort();
+    const workers = (students || []).filter((student) => (student.jobs || []).length > 0);
+    return getPayableWeeks(paidDates[0])
+      .map((weekStart) => ({
+        weekStart,
+        studentUids: workers.filter((student) => !checkIfPaid(student.uid, weekStart, 1)).map((student) => student.uid),
+      }))
+      .filter((week) => week.studentUids.length > 0);
+  }, [allPayslipsCache, students, checkIfPaid]);
+
+  const selectUnpaidWeek = useCallback((week) => {
+    setPaymentStartDate(week.weekStart);
+    setNumberOfWeeksToPay(1);
+    setSelectedStudentsForPayroll(new Set(week.studentUids));
+  }, [setPaymentStartDate]);
+
   return {
+    unpaidWeeks,
+    selectUnpaidWeek,
     paymentStartDate,
     setPaymentStartDate,
     numberOfWeeksToPay,

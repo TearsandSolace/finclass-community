@@ -33,6 +33,7 @@ const {
     isSameTeamAsBefore,
     usesSeatTaxRules,
 } = require("../utils/seatTax");
+const { getSchoolWeekStart, getSchoolWeekEnd } = require("../utils/schoolWeek");
 
 const PAYROLL_OPTS = {
     region: "asia-northeast3",
@@ -186,10 +187,9 @@ function toISODateOnly(dateLike) {
     return d.toISOString().split("T")[0];
 }
 
+// 급여 기간의 끝은 마지막 주의 금요일이다.
 function toDateOnlyEndISO(startISO, numWeeks) {
-    const start = new Date(startISO);
-    const end = new Date(start.getTime() + (numWeeks * 7 - 1) * 24 * 60 * 60 * 1000);
-    return end.toISOString().split("T")[0];
+    return getSchoolWeekEnd(startISO, numWeeks);
 }
 
 function safeToISODateOnly(dateLike) {
@@ -217,7 +217,9 @@ function getPayslipRangeISO(payslipData) {
     }
     if (!endISO) return null;
 
-    return { startISO, endISO };
+    // 예전 방식(고른 날부터 7일)으로 준 기록도 학교 주(월~금) 단위로 맞춰서 비교한다.
+    const weeks = Number(payslipData?.numberOfWeeksPaid) || 1;
+    return { startISO: getSchoolWeekStart(startISO), endISO: getSchoolWeekEnd(startISO, weeks) };
 }
 
 function isPayrollRuleEnabled(rule = {}) {
@@ -930,7 +932,7 @@ async function processStudentUnifiedPayroll(tx, {
     executionMode = "manual",
     automationRunId = null,
 }) {
-    const startISO = toISODateOnly(paymentStartDate);
+    const startISO = getSchoolWeekStart(toISODateOnly(paymentStartDate));
     const canonicalPayslipId = `${studentUid}_${startISO}_${numberOfWeeks}`;
     const targetEndISO = toDateOnlyEndISO(startISO, numberOfWeeks);
 
