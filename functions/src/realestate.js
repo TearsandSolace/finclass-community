@@ -57,7 +57,7 @@ const {
 
 const REAL_ESTATE_ADMIN_TOKEN_KEY = "a_rst";
 const TAX_LINE_COLLECTION = "lines";
-const SALE_CONTRACT_CONFIRMATION_TEXT = "위 계약 내용을 확인했습니다.";
+const SALE_CONTRACT_CONFIRMATION_TEXTS = ["확인", "확인했습니다", "위계약내용을확인했습니다"];
 const SALE_CONTRACT_REVIEW_CHECKLIST_IDS = {
     seller: ["seller-desk", "seller-settlement", "seller-transfer"],
     buyer: ["buyer-desk", "buyer-payment", "buyer-transfer"],
@@ -4390,7 +4390,7 @@ exports.updateRealEstateDeskState = onCall(async (request) => {
             }
 
             const confirmationText = normalizeContractConfirmationText(payload?.confirmationText);
-            if (confirmationText !== SALE_CONTRACT_CONFIRMATION_TEXT) {
+            if (!SALE_CONTRACT_CONFIRMATION_TEXTS.includes(String(confirmationText || "").replace(/[\s.]/g, ""))) {
                 throw new HttpsError("invalid-argument", "계약 확인 문구를 정확히 입력해 주세요.");
             }
 

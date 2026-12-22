@@ -9,7 +9,8 @@ import { applyAcquisitionTaxDiscount } from '../utils/creditTierBenefits';
 import { sanitizeRichHtml } from '../../../utils/sanitizeRichHtml';
 import { formatDateInKST, formatDateKeyInKST } from '../../../utils/kstDate';
 
-const CONTRACT_CONFIRMATION_TEXT = '위 계약 내용을 확인했습니다.';
+// 아이들이 쓰기 편하게 짧은 말도 받는다. 띄어쓰기와 마침표는 따지지 않는다.
+const CONTRACT_CONFIRMATION_TEXTS = ['확인', '확인했습니다', '위계약내용을확인했습니다'];
 
 const CONTRACT_REVIEW_CHECKLIST = {
     seller: [
@@ -79,7 +80,7 @@ const ContractPaper = ({
     const allReviewChecked = reviewChecklist.every((item) => checkedReviewIds.includes(item.id));
     const normalizedSignerName = signerNameInput.trim();
     const normalizedConfirmationInput = normalizeConfirmationText(confirmationInput);
-    const confirmationMatches = normalizedConfirmationInput === CONTRACT_CONFIRMATION_TEXT;
+    const confirmationMatches = CONTRACT_CONFIRMATION_TEXTS.includes(normalizedConfirmationInput.replace(/[\s.]/g, ''));
     const contractDateKey = formatDateKeyInKST(new Date());
     const contractDateLabel = formatDateInKST(new Date(), 'ko-KR', {
         year: 'numeric',
@@ -171,7 +172,7 @@ const ContractPaper = ({
             return;
         }
         if (!confirmationMatches) {
-            showFeedback(`확인 문구를 "${CONTRACT_CONFIRMATION_TEXT}"로 입력해 주세요.`, "warning");
+            showFeedback('확인 칸에 "확인" 또는 "확인했습니다"를 입력해 주세요.', "warning");
             return;
         }
         if (!isStamped && !iHaveSignedDB) {
@@ -411,14 +412,14 @@ const ContractPaper = ({
                                 <span className="mb-1 flex flex-col gap-1 text-xs font-bold text-slate-500">
                                     <span>확인 문구</span>
                                     <span className="inline-flex w-fit rounded-md border border-blue-100 bg-blue-50 px-2 py-1 text-[11px] font-black text-blue-700">
-                                        {CONTRACT_CONFIRMATION_TEXT}
+                                        확인 또는 확인했습니다
                                     </span>
                                 </span>
                                 <input
                                     type="text"
                                     value={confirmationInput}
                                     onChange={(event) => setConfirmationInput(event.target.value)}
-                                    placeholder="위 문구를 그대로 입력"
+                                    placeholder="확인"
                                     className={`w-full rounded-lg border bg-white px-3 py-2 text-sm font-bold outline-none transition focus:ring-4 ${
                                         confirmationInput && !confirmationMatches
                                             ? 'border-amber-300 text-amber-800 focus:border-amber-400 focus:ring-amber-100'
