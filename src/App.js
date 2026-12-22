@@ -2,7 +2,7 @@ import { Suspense, useEffect, useRef } from "react";
 import { Routes, Route, Navigate, Outlet, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import PageErrorBoundary from "./components/ui/PageErrorBoundary";
-import { Login, ChangePasswordPage, TeacherSignup, AccountManagement, LandingPage, PrivacyPolicyPage, SupportInfoPage, MasterHub, NoticeManagementPage, StockAdjustmentPage, StockCategoriesManagerPage, StudentDashboard, AssetsPage, Bank, StockPage, TaxDash, LaborDash, JobBoardPage, JobSeekerBoardPage, JobBoardDashboardPage, Store, PolicePage, Credit, AssemblyHome, LawBoard, MissionDashboard, RealEstatePage, NewsPage, Marketplace, GameCenter, MiniQuizManagerPage, MiniQuizStudentPage, CredentialsPage, CaseLibraryPage, CaseLibraryDashboardPage, CaseLibraryDetailPage, CaseLibraryComposerPage, CaseLibraryRequestsPage, CaseLibraryRequestComposerPage, CaseLibraryRequestDetailPage, CaseLibraryPdfBuilderPage, FloatingAiAssistant, AdminFinanceManager, AdminPermissionManager, StudentRegistration, DeleteStudents, ClassTimeSettings, AccessDeniedPage, NotFoundPage, StockProvider, BankProvider } from "./routes/lazyPages";
+import { Login, ChangePasswordPage, TeacherSignup, AccountManagement, LandingPage, PrivacyPolicyPage, SupportInfoPage, MasterHub, NoticeManagementPage, StockAdjustmentPage, StockCategoriesManagerPage, StudentDashboard, AssetsPage, Bank, StockPage, TaxDash, LaborDash, JobBoardPage, JobSeekerBoardPage, JobBoardDashboardPage, CompanyPage, Store, PolicePage, Credit, AssemblyHome, LawBoard, MissionDashboard, RealEstatePage, NewsPage, Marketplace, GameCenter, MiniQuizManagerPage, MiniQuizStudentPage, CredentialsPage, CaseLibraryPage, CaseLibraryDashboardPage, CaseLibraryDetailPage, CaseLibraryComposerPage, CaseLibraryRequestsPage, CaseLibraryRequestComposerPage, CaseLibraryRequestDetailPage, CaseLibraryPdfBuilderPage, FloatingAiAssistant, AdminFinanceManager, AdminPermissionManager, StudentRegistration, DeleteStudents, ClassTimeSettings, AccessDeniedPage, NotFoundPage, StockProvider, BankProvider } from "./routes/lazyPages";
 
 // === Provider Contexts ===
 import { UserProvider, useUser } from "./contexts/UserContext";
@@ -266,6 +266,9 @@ const AppRoutes = () => {
         <Route path="/job-board" element={withGate("jobBoard", PERMISSIONS.JOB_BOARD, <JobBoardPage />)} />
         <Route path="/job-board/seeker" element={withGate("jobBoard", PERMISSIONS.JOB_BOARD, <JobSeekerBoardPage />)} />
         <Route path="/job-board/me" element={withGate("jobBoard", PERMISSIONS.JOB_BOARD, <JobBoardDashboardPage />)} />
+        <Route path="/company" element={<ProtectedRoute>
+              <CompanyPage />
+            </ProtectedRoute>} />
         <Route path="/store" element={withGate("store", PERMISSIONS.STORE, <Store />)} />
         <Route path="/credit" element={withGate("credit", PERMISSIONS.CREDIT, <Credit />)} />
         <Route path="/missions" element={withGate("mission", PERMISSIONS.MISSION_PAGE, <MissionDashboard />)} />

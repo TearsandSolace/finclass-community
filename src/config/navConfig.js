@@ -78,6 +78,11 @@ export const mainNavItems = [{
   type: "main",
   permission: "page_job_board_view"
 }, {
+  label: "기업",
+  path: "/company",
+  icon: Building2,
+  type: "main"
+}, {
   label: "경찰청",
   path: "/police",
   icon: Siren,

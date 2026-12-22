@@ -19,6 +19,7 @@ export const LaborDash = lazy(() => import("../pages/labor/LaborDash"));
 export const JobBoardPage = lazy(() => import("../pages/jobBoard/JobBoardPage"));
 export const JobSeekerBoardPage = lazy(() => import("../pages/jobBoard/JobSeekerBoardPage"));
 export const JobBoardDashboardPage = lazy(() => import("../pages/jobBoard/JobBoardDashboardPage"));
+export const CompanyPage = lazy(() => import("../pages/company/CompanyPage"));
 export const Store = lazy(() => import("../pages/store/Store"));
 export const PolicePage = lazy(() => import("../pages/police/PolicePage"));
 export const Credit = lazy(() => import("../pages/credit/Credit"));
