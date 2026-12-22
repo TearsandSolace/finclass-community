@@ -57,7 +57,7 @@ const {
 
 const REAL_ESTATE_ADMIN_TOKEN_KEY = "a_rst";
 const TAX_LINE_COLLECTION = "lines";
-const SALE_CONTRACT_CONFIRMATION_TEXTS = ["확인", "확인했습니다", "위계약내용을확인했습니다"];
+const SALE_CONTRACT_CONFIRMATION_TEXTS = ["확인했습니다", "위계약내용을확인했습니다"];
 const SALE_CONTRACT_REVIEW_CHECKLIST_IDS = {
     seller: ["seller-desk", "seller-settlement", "seller-transfer"],
     buyer: ["buyer-desk", "buyer-payment", "buyer-transfer"],
