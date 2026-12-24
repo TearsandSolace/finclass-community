@@ -34,7 +34,6 @@ const form = { name: "행복청소", bizTypeId: "clean", description: "빵을 �
 const found = async (t) => {
     await t.act("teacher", "saveSettings", {
         minTierId: "t2", issuerName: "행복나라 대통령", nextRegNumber: 4, auditorUids: ["w"], auditFee: 1000,
-        auditItems: ["청소를 했다"],
         bizTypes: [{ id: "clean", name: "청소", licensePrice: 35000, rewards: { best: 36000, good: 30000, join: 24000 },
             positions: [{ name: "바닥 반질이", wage: 2000, duties: "바닥 쓸기" }, { name: "창틀 반질이", wage: 2000 }] }],
     });
@@ -89,7 +88,7 @@ test("감사를 승인하면 업종 보조금이 회사로, 감사 수당이 감
     const t = await setup();
     const { id: companyId } = await found(t);
     await assert.rejects(t.act("x", "submitAudit", { companyId, grade: "best" }), /감사 담당/);
-    await t.act("w", "submitAudit", { companyId, grade: "best", checked: ["청소를 했다"] });
+    await t.act("w", "submitAudit", { companyId, grade: "best" });
     await assert.rejects(t.act("w", "submitAudit", { companyId, grade: "best" }), /이미 했/);
     const auditId = (await t.hub("teacher")).audits[0].id;
     await t.act("teacher", "reviewAudit", { auditId, approve: true, grade: "good" });

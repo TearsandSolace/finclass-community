@@ -15,7 +15,6 @@ const { getKstDayKey } = require("../utils/seatTax");
 const { getSchoolWeekStart, shiftDateKey } = require("../utils/schoolWeek");
 const {
     DEFAULT_BIZ_TYPES,
-    DEFAULT_AUDIT_ITEMS,
     DEFAULT_MIN_TIER_NAME,
     DEFAULT_AUDIT_FEE,
 } = require("../utils/companyDefaults");
@@ -125,7 +124,6 @@ const readSettings = (stored, tiers) => ({
     regCode: stored.regCode || "404",
     nextRegNumber: Number(stored.nextRegNumber) || 1,
     bizTypes: stored.bizTypes?.length ? stored.bizTypes : DEFAULT_BIZ_TYPES,
-    auditItems: stored.auditItems?.length ? stored.auditItems : DEFAULT_AUDIT_ITEMS,
     auditFee: Number(stored.auditFee ?? DEFAULT_AUDIT_FEE),
     auditorUids: stored.auditorUids || [],
 });
@@ -305,7 +303,6 @@ const ACTIONS = {
             regCode: text(data.regCode, 10) || "404",
             nextRegNumber: wholeNumber(data.nextRegNumber || 1, "다음 등록번호"),
             bizTypes,
-            auditItems: strings(data.auditItems, 20),
             auditFee: wholeNumber(data.auditFee ?? DEFAULT_AUDIT_FEE, "감사 수당", { min: 0 }),
             auditorUids: strings(data.auditorUids, 10),
             updatedAt: FieldValue.serverTimestamp(),
@@ -626,7 +623,7 @@ const ACTIONS = {
         });
     },
 
-    // 감사: 감사 담당 학생이 점검표를 내면 교사가 확인해서 보조금을 준다. 기업당 한 주에 한 번.
+    // 감사: 점검표는 종이로 하고, 감사 담당 학생이 결과만 내면 교사가 확인해서 보조금을 준다. 기업당 한 주에 한 번.
     async submitAudit(tx, env, data) {
         const settingsSnap = await tx.get(classPath(env.classId, "companySettings/default"));
         const settings = readSettings(settingsSnap.exists ? settingsSnap.data() : {}, []);
@@ -639,14 +636,12 @@ const ACTIONS = {
         if ((await tx.get(ref)).exists) fail("이번 주 감사는 이미 했습니다.");
         const auditor = env.isTeacher ? null :
             await readDoc(tx, studentRef(env.classId, env.uid), "학생 정보를 찾을 수 없습니다.");
-        const checked = Array.isArray(data.checked) ? data.checked : [];
         tx.set(ref, {
             companyId: company.id,
             companyName: company.name,
             weekStartKey,
             auditorUid: env.uid,
             auditorName: auditor?.name || "선생님",
-            results: settings.auditItems.map((item) => ({ item, ok: checked.includes(item) })),
             memo: text(data.memo, 500),
             grade,
             status: "submitted",

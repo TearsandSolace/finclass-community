@@ -13,7 +13,6 @@ const textToPositions = (value) => value.split("\n").map((line) => line.trim()).
 
 const toDraft = (settings) => ({
   ...settings,
-  auditItemsText: settings.auditItems.join("\n"),
   bizTypes: settings.bizTypes.map((type) => ({ ...type, positionsText: positionsToText(type.positions) })),
 });
 
@@ -32,12 +31,11 @@ const Settings = ({ hub, busy, run }) => {
   }));
 
   const save = () => {
-    const { auditItemsText, bizTypes, ...rest } = draft;
+    const { bizTypes, ...rest } = draft;
     return run("saveSettings", {
       ...rest,
       nextRegNumber: Number(draft.nextRegNumber),
       auditFee: Number(draft.auditFee),
-      auditItems: auditItemsText.split("\n"),
       bizTypes: bizTypes.map(({ positionsText, ...type }) => ({
         ...type,
         licensePrice: Number(type.licensePrice),
@@ -92,8 +90,6 @@ const Settings = ({ hub, busy, run }) => {
           ))}
         </div>
       </div>
-      <Field label="감사 점검표 (한 줄에 하나)" multiline rows={5} value={draft.auditItemsText}
-        onChange={set("auditItemsText")} />
       <Button disabled={busy} onClick={save}>설정 저장</Button>
     </Section>
   );
@@ -107,9 +103,6 @@ const AuditReview = ({ audit, hub, unit, busy, run }) => {
   return (
     <div className="rounded-lg border border-slate-200 p-3 text-sm text-slate-600">
       <p className="font-bold text-slate-800">{audit.companyName} · 감사 {audit.auditorName}</p>
-      <ul className="mt-1">
-        {audit.results.map((result) => <li key={result.item}>{result.ok ? "✅" : "❌"} {result.item}</li>)}
-      </ul>
       {audit.memo && <p className="whitespace-pre-wrap">메모: {audit.memo}</p>}
       <div className="mt-2 flex flex-wrap items-end gap-2">
         <Select label="보조금 결정" value={grade} onChange={(event) => setGrade(event.target.value)}>

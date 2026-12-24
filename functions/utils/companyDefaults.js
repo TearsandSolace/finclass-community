@@ -35,14 +35,7 @@ const DEFAULT_BIZ_TYPES = [
     },
 ];
 
-const DEFAULT_AUDIT_ITEMS = [
-    "맡은 일을 빠짐없이 했다",
-    "정해진 시간을 지켰다",
-    "임금을 제때 줬다",
-    "계약서대로 운영했다",
-];
-
 const DEFAULT_MIN_TIER_NAME = "3등급";
 const DEFAULT_AUDIT_FEE = 1000;
 
-module.exports = { DEFAULT_BIZ_TYPES, DEFAULT_AUDIT_ITEMS, DEFAULT_MIN_TIER_NAME, DEFAULT_AUDIT_FEE };
+module.exports = { DEFAULT_BIZ_TYPES, DEFAULT_MIN_TIER_NAME, DEFAULT_AUDIT_FEE };
